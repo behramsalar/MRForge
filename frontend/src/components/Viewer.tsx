@@ -1,6 +1,6 @@
 import { IconButton } from "@radix-ui/themes";
 import { MinusIcon, PlusIcon, ResetIcon } from "@radix-ui/react-icons";
-import { MULTIPLANAR_TYPE, Niivue, SHOW_RENDER, SLICE_TYPE } from "@niivue/niivue";
+import { MULTIPLANAR_TYPE, NiiVue, SHOW_RENDER } from "@niivue/niivue/webgl2";
 import { useEffect, useRef, useState } from "react";
 
 export type ViewerLayer = {
@@ -17,10 +17,9 @@ export type ViewerLayer = {
 /** "row": the three slices in one line. "grid": 2x2 with the 3D view. */
 export type ViewerLayout = "grid" | "row";
 
-function applyLayout(nv: Niivue, layout: ViewerLayout) {
-  nv.setSliceType(SLICE_TYPE.MULTIPLANAR);
-  nv.opts.multiplanarShowRender = layout === "grid" ? SHOW_RENDER.ALWAYS : SHOW_RENDER.NEVER;
-  nv.setMultiplanarLayout(layout === "grid" ? MULTIPLANAR_TYPE.GRID : MULTIPLANAR_TYPE.ROW);
+function applyLayout(nv: NiiVue, layout: ViewerLayout) {
+  nv.showRender = layout === "grid" ? SHOW_RENDER.ALWAYS : SHOW_RENDER.NEVER;
+  nv.multiplanarType = layout === "grid" ? MULTIPLANAR_TYPE.GRID : MULTIPLANAR_TYPE.ROW;
 }
 
 /**
@@ -48,7 +47,7 @@ export function Viewer({
   onError?: (message: string) => void;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const viewer = useRef<Niivue | null>(null);
+  const viewer = useRef<NiiVue | null>(null);
   const [ready, setReady] = useState(false);
   const [loading, setLoading] = useState(true);
   const key = [underlay, ...overlays.map((o) => `${o.url}|${o.colormap ?? ""}|${o.calMin ?? ""}|${o.calMax ?? ""}`)].join("\n");
@@ -66,27 +65,26 @@ export function Viewer({
     let cancelled = false;
     setLoading(true);
     setReady(false);
-    const nv = new Niivue({ backColor: [0, 0, 0, 1], show3Dcrosshair: true });
+    const nv = new NiiVue({ backgroundColor: [0, 0, 0, 1], isOrientCubeVisible: false });
     viewer.current = nv;
-    nv.attachToCanvas(canvas.current);
-    nv.loadVolumes([
+    const attached = nv.attachToCanvas(canvas.current);
+    const loaded = nv.loadVolumes([
       { url: underlay, name: "image.nii.gz", colormap: "gray" },
       ...latest.current.map((o, i) => ({
         url: o.url,
         name: `overlay${i}.nii.gz`,
         colormap: o.colormap ?? "red",
         opacity: o.opacity,
-        ...(o.calMin !== undefined ? { cal_min: o.calMin, cal_max: o.calMax, cal_minNeg: -(o.calMin), cal_maxNeg: -(o.calMax ?? o.calMin * 3) } : {}),
-        ...(o.colormapNegative ? { colormapNegative: o.colormapNegative } : {}),
+        calMin: o.calMin,
+        calMax: o.calMax,
+        colormapNegative: o.colormapNegative, // same range as the positive values
       })),
-    ])
+    ]);
+    Promise.all([attached, loaded])
       .then(() => {
         if (cancelled) return;
         const at = crosshairRef.current;
-        if (at && at.length === 3) {
-          nv.scene.crosshairPos = nv.mm2frac([at[0], at[1], at[2]]);
-          nv.drawScene();
-        }
+        if (at && at.length === 3) nv.setCrosshairPos([at[0], at[1], at[2]]);
         setReady(true);
         setLoading(false);
         onLoadedRef.current?.(nv.volumes[0]?.nFrame4D ?? 1);
@@ -100,7 +98,7 @@ export function Viewer({
       cancelled = true;
       setReady(false);
       viewer.current = null;
-      nv.volumes = [];
+      nv.destroy();
     };
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -114,7 +112,7 @@ export function Viewer({
     if (!nv || !ready) return;
     // The list of overlays can change a moment before their images finish loading.
     overlays.forEach((o, i) => {
-      if (i + 1 < nv.volumes.length) nv.setOpacity(i + 1, o.opacity);
+      if (i + 1 < nv.volumes.length) nv.setVolume(i + 1, { opacity: o.opacity });
     });
   }, [overlays.map((o) => o.opacity).join(","), ready]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -128,15 +126,14 @@ export function Viewer({
   const zoomBy = (factor: number | null) => {
     const nv = viewer.current;
     if (!nv) return;
-    const [x, y, z, zoom] = nv.scene.pan2Dxyzmm;
+    const [x, y, z, zoom] = nv.pan2Dxyzmm;
     const next = factor === null ? 1 : Math.min(8, Math.max(1, zoom * factor));
-    nv.setPan2Dxyzmm(factor === null || next === 1 ? [0, 0, 0, 1] : [x, y, z, next]);
+    nv.pan2Dxyzmm = factor === null || next === 1 ? [0, 0, 0, 1] : [x, y, z, next];
   };
 
-  // NiiVue sizes its canvas to the parent element, so the parent carries the height.
   return (
     <div style={{ width: "100%", height, position: "relative", background: "black", borderRadius: "var(--radius-3)" }}>
-      <canvas ref={canvas} style={{ display: "block" }} />
+      <canvas ref={canvas} style={{ display: "block", width: "100%", height: "100%" }} />
       {ready && (
         <div style={{ position: "absolute", top: "var(--space-2)", right: "var(--space-2)", display: "flex", gap: "var(--space-1)" }}>
           <IconButton size="1" variant="solid" color="gray" highContrast aria-label="Zoom in" title="Zoom in (the mouse wheel still scrolls through slices)" onClick={() => zoomBy(1.25)}>

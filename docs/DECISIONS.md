@@ -66,6 +66,8 @@ Format: date, decision, reason.
 Chosen by the user after the spike in `docs/viewer-decision.md` (396 kB gzipped page, overlays from
 fsl_anat align without extra code). Pinned to 0.69.0.
 
+**2027-01-01:** upgraded to 1.0.0-rc.377 (exact pin). Changes seen by users: `docs/viewer-decision.md`.
+
 ## 2026-10-03: Stage 3d (Redis + RQ) skipped
 Imports and pipelines run as detached operation workers and jobs as detached job workers, both
 found again through PID + start time in the database. The API process never runs the work, so a

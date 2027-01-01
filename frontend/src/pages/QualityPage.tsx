@@ -1,11 +1,14 @@
 import { Flex } from "@radix-ui/themes";
+import { Suspense, lazy } from "react";
 import { useOverview } from "../api/hooks";
 import { SubjectsTable } from "../components/SubjectsTable";
 import { QualityReview } from "../components/QualityReview";
 import { EmptyState, PageHeader } from "../components/ui/Layout";
 import { href } from "../lib/router";
 import { space } from "../theme/tokens";
-import { ComponentReviewPage } from "./ComponentReviewPage";
+
+// Component review shows images, so it brings in NiiVue, which is big: download it only when opened.
+const ComponentReviewPage = lazy(() => import("./ComponentReviewPage").then((m) => ({ default: m.ComponentReviewPage })));
 
 /** Quality: which subjects need a look, every subject's report, and the artifact labelling. The
  * sidebar lists the three; the address extra says which one is open. */
@@ -24,7 +27,9 @@ export function QualityPage({ ws, tab }: { ws: string; tab?: string }) {
     <Flex direction="column" gap={space.section}>
       <PageHeader title={titles[current]} description={descriptions[current]} />
       {current === "artifacts" ? (
-        <ComponentReviewPage ws={ws} embedded />
+        <Suspense fallback={<p>Loading the viewer…</p>}>
+          <ComponentReviewPage ws={ws} embedded />
+        </Suspense>
       ) : empty ? (
         <EmptyState title="Nothing to check yet" text="Quality checks appear here once subjects have been processed." action="Process data" href={href(ws, "process")} />
       ) : current === "reports" ? (

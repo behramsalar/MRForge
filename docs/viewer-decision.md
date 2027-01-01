@@ -19,4 +19,12 @@ No project of that name could be found, so it could not be compared. Other candi
 
 ## Known limits
 - Needs WebGL2 (any current browser). A machine without GPU acceleration will be slow.
-- NiiVue's `next` line (1.0 release candidates) changes the packaging; we pin 0.69.0 and revisit later.
+- Pinned to an exact 1.0 release candidate; retest the viewer when changing it.
+
+## Upgrade to 1.0.0-rc.377 (2027-01-01)
+Only `Viewer.tsx` calls NiiVue; it imports the WebGL2-only build (`@niivue/niivue/webgl2`), about
+640 kB gzipped, downloaded only when an image view opens. Compared with 0.69.0 on the same images:
+- Slices follow scanner (world) axes, not the voxel grid, so an oblique scan looks slightly tilted.
+- The crosshair lands on the requested mm position on oblique scans; 0.69.0 missed it.
+- Switching images quickly always ends on the last one chosen; 0.69.0 could show an earlier one.
+- The crosshair is thinner, with a gap at its centre.

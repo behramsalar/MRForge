@@ -1,4 +1,5 @@
 import { Flex } from "@radix-ui/themes";
+import { Suspense, lazy } from "react";
 import { ConnectivityMatrixView } from "../components/ConnectivityMatrixView";
 import { ConnectivityResultsTable } from "../components/ConnectivityResultsTable";
 import { DiffusionResultsTable } from "../components/DiffusionResultsTable";
@@ -6,9 +7,11 @@ import { space } from "../theme/tokens";
 import type { WorkspaceState } from "../api/types";
 import { AnatomicalPage } from "./AnatomicalPage";
 import { FullProcessingPage } from "./FullProcessingPage";
-import { ComponentReviewPage } from "./ComponentReviewPage";
 import { FunctionalPage } from "./FunctionalPage";
 import { StagePage } from "./StagePage";
+
+// Component review shows images, so it brings in NiiVue, which is big: download it only when opened.
+const ComponentReviewPage = lazy(() => import("./ComponentReviewPage").then((m) => ({ default: m.ComponentReviewPage })));
 
 /** The kind of processing chosen in the sidebar tree: Pipelines (the default), or one single step. */
 export function ProcessPage({ ws, tab, state }: { ws: string; tab?: string; state: WorkspaceState | null }) {
@@ -57,7 +60,13 @@ export function ProcessPage({ ws, tab, state }: { ws: string; tab?: string; stat
       </Flex>
     );
   }
-  if (tab === "ica") return <ComponentReviewPage ws={ws} />;
+  if (tab === "ica") {
+    return (
+      <Suspense fallback={<p>Loading the viewer…</p>}>
+        <ComponentReviewPage ws={ws} />
+      </Suspense>
+    );
+  }
   if (tab === "anat") return <AnatomicalPage ws={ws} state={state} />;
   return <FullProcessingPage ws={ws} state={state} />;
 }
